@@ -1,5 +1,10 @@
 services:
   app:
+    depends_on:
+      psql-db:
+        condition: service_healthy
+    env_file:
+      - .env
     build:
       context: .
       dockerfile: src/dockerfile
@@ -7,10 +12,17 @@ services:
     - "8080:8080"
   
   psql-db:
-    image: "postgres:latest"
+    image: "postgres:17"
     ports:
-    - "5432:5432"
+    - "5431:5432"
     environment:
-      POSTGRES_USER: username
+      POSTGRES_USER: user
       POSTGRES_PASSWORD: password
       POSTGRES_DB: app-db
+    volumes:
+      - ./src/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d app-db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
