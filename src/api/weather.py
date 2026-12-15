@@ -77,7 +77,29 @@ async def get_weather_conditions(
     client: httpx.AsyncClient,
     location: str,
     _from: date,
-    _to: date
+    _to: date,
+    interval_hours: int = 24
 ) -> dict:
     # TODO: implement to get PAST weather conditions for some given range and a location!
-    pass
+    params = {
+        "from": _from.isoformat(),
+        "to": _to.isoformat(),
+        "filter": f"{interval_hours}hr",
+        **_auth_params(),
+    }
+    try:
+        resp = await client.get(f"{base_url}/conditions/{location}", params=params)
+        resp.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        logger.error(f"Conditions request failed. Status: {exc.response.status_code}")
+        raise
+    except httpx.RequestError as exc:
+        logger.error(f"Conditions request failed: {type(exc).__name__}")
+        raise
+
+    body = resp.json()
+    if not body.get("success"):
+        error = body.get("error") or {}
+        raise ValueError(error.get("description", "Unknown weather API error"))
+
+    return body["response"][0]

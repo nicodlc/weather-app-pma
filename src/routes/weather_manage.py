@@ -1,6 +1,6 @@
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
-from src.api.weather import get_weather_forecast, get_day_weather
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from src.api.weather import get_weather_forecast, get_day_weather, get_weather_conditions
 from datetime import date
 
 weather_router = APIRouter(
@@ -75,14 +75,12 @@ async def get_forecast_weather(
 ):
     if end < start:
         raise HTTPException(status_code=422, detail="end must be on or after start")
-    # TODO: bind this to weather.get_weather_forecast 
     try:
         resp = await get_weather_forecast(client, location, start, end)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except httpx.HTTPError:
         raise HTTPException(status_code=502, detail="Weather provider unavailable")
-    # TODO: parse response, return relevant fields (on the file!)
     return {
         "place": _place(resp),
         "periods": [_forecast_fields(p) for p in resp["periods"]],
@@ -91,7 +89,24 @@ async def get_forecast_weather(
 
 @weather_router.get("/conditions")
 async def get_past_conditions(
-    location: str, _from: date, _to: date, client: httpx.AsyncClient = Depends(get_http)
+    location: str,
+    _from: date = Query(alias="from"),
+    _to: date = Query(alias="to"),
+    interval_hours: int = Query(default=24, ge=1, le=24),
+    client: httpx.AsyncClient = Depends(get_http),
 ):
     # TODO: implement to get PAST weather conditions for some given range and a location!
-    pass
+    if _to < _from:
+        raise HTTPException(status_code=422, detail="start date must be on or before end date")
+    if (_to - _from).days > 31:
+        raise HTTPException(status_code=422, detail="date range cannot exceed 31 days")
+    try:
+        resp = await get_weather_conditions(client, location, _from, _to, interval_hours)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="Weather provider unavailable")
+    return {
+        "place": _place(resp),
+        "periods": [_current_fields(p) for p in resp["periods"]],
+    }
