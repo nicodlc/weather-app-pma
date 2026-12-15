@@ -1,17 +1,23 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from src.settings import get_settings
+from httpx import AsyncClient
 
 # db imports
 from src.db.psqldb import psql_connect, psql_close
 from src.routes.db_manage import db_router
 
+# other imports
+from src.routes.weather_manage import weather_router
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    app.state.pool = await psql_connect(settings.db_url)
+    app.state.pool = await psql_connect(settings.db_url.get_secret_value())
+    app.state.http = AsyncClient()
     yield
     await psql_close(app.state.pool)
+    await app.state.http.aclose()
 
 app = FastAPI(
     title="Weather App, but its internals",
@@ -26,3 +32,4 @@ def root():
     }
 
 app.include_router(db_router)
+app.include_router(weather_router)
