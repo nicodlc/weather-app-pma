@@ -16,7 +16,7 @@ def _auth_params() -> dict[str, str]:
         "client_secret": settings.xweather_secret.get_secret_value(),
     }
 
-# response structure from xweather: /forecasts/dallas,tx?limit=10
+# daily forecast structure from xweather: /forecasts/dallas,tx?limit=10
 # {
 #   'success': true,
 #   'error': null,
@@ -72,3 +72,12 @@ async def get_day_weather(
         raise ValueError(error.get("description", "Unknown weather API error"))
 
     return body["response"][0]
+
+async def get_weather_conditions(
+    client: httpx.AsyncClient,
+    location: str,
+    _from: date,
+    _to: date
+) -> dict:
+    # TODO: implement to get PAST weather conditions for some given range and a location!
+    pass
