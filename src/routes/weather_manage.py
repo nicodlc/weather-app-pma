@@ -35,6 +35,19 @@ def _current_fields(period: dict) -> dict:
         "icon": period.get("icon"),
     }
 
+def _condition_fields(period: dict) -> dict:
+    return {
+        "time": period.get("dateTimeISO"),
+        "temp": period.get("tempF"),
+        "feels_like": period.get("avgFeelslikeF"),
+        "humidity": period.get("humidity"),
+        "weather": period.get("weather"),
+        "wind": {
+            "speed": period.get("windSpeedMPH"),
+            "direction": period.get("windDir")
+        }
+    }
+
 def _forecast_fields(period: dict) -> dict:
     return {
         "time": period["dateTimeISO"],
@@ -44,8 +57,8 @@ def _forecast_fields(period: dict) -> dict:
         "avg_feels_like": period.get("avgFeelslikeF"),
         "humidity": period.get("humidity"),
         "pop": period.get("pop"),
-        "precip_mm": period.get("precipMM"),
-        "wind_speed_kph": period.get("windSpeedMPH"),
+        "precip_in": period.get("precipIN"),
+        "wind_speed_mph": period.get("windSpeedMPH"),
         "wind_dir": period.get("windDir"),
         "uvi": period.get("uvi"),
         "weather": period.get("weather"),
@@ -108,5 +121,5 @@ async def get_past_conditions(
         raise HTTPException(status_code=502, detail="Weather provider unavailable")
     return {
         "place": _place(resp),
-        "periods": [_current_fields(p) for p in resp["periods"]],
+        "periods": [_condition_fields(p) for p in resp["periods"]],
     }

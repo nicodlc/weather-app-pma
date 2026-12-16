@@ -1,11 +1,34 @@
-from pydantic import BaseModel, Field
-from typing import Tuple, Dict
+from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Tuple, Dict, Any
+from datetime import datetime, date
 
 class WeatherDay(BaseModel):
-    date: str = Field(description="Datetime ISO")
-    temp: Dict[str, float] = Field("Avg, min, max, night, morning")
-    feels_like: Dict[str, float] = Field(description="Avg, min, max, current")
-    pressure: float = Field()
-    sun: Tuple[str, str] = Field("Sunrise, Sunset")
-    details: Dict[str, float] = Field()
+    time: datetime
+    temp: Dict[str, Any]
+    feels_like: float | None
+    humidity: float | None
+    weather: str 
+    wind: Dict[str, Any]
+    
+class QueryCreate(BaseModel):
+    location: str 
+    start_date: date
+    end_date: date
+    interval_hours: int = Field(default=24, ge=1, le=24, description="Data per interval in hours")
+    note: str | None = Field(default=None, max_length=500)
 
+    @field_validator("location")
+    @classmethod
+    def location_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("location cannot be blank")
+        return v
+
+    @model_validator(mode="after")
+    def check_range(self):
+        if self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        if (self.end_date - self.start_date).days > 31:
+            raise ValueError("date range cannot exceed 31 days")
+        return self
