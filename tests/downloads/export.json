@@ -1,0 +1,61 @@
+{
+  "status": 200,
+  "data": [
+    {
+      "id": "e3ce1b75-d8d9-4eb1-90e3-b2ce9c51a4f8",
+      "search_text": "miami,fl",
+      "start_date": "2025-06-01",
+      "end_date": "2025-06-01",
+      "interval_hours": 6,
+      "note": "miami",
+      "created_at": "2026-12-17T16:30:26.660890+00:00",
+      "place": {
+        "name": "miami",
+        "state": "fl",
+        "country": "us",
+        "lat": 25.77427,
+        "long": -80.19366,
+        "tz": "America/New_York"
+      },
+      "readings": [
+        {
+          "date_time": "2025-06-01T04:00:00+00:00",
+          "temp_f": 83.1,
+          "feels_like_f": 88.3,
+          "humidity": 69,
+          "wind_speed_mph": 4.5,
+          "wind_dir": "WSW",
+          "weather": "Cloudy"
+        }
+      ]
+    },
+    {
+      "id": "0373f3e0-0c6e-47c4-91c8-f46c33d96cd5",
+      "search_text": "seattle,wa",
+      "start_date": "2025-06-01",
+      "end_date": "2025-06-02",
+      "interval_hours": 24,
+      "note": "seattle",
+      "created_at": "2026-12-17T16:30:23.988004+00:00",
+      "place": {
+        "name": "seattle",
+        "state": "wa",
+        "country": "us",
+        "lat": 47.60621,
+        "long": -122.33207,
+        "tz": "America/Los_Angeles"
+      },
+      "readings": [
+        {
+          "date_time": "2025-06-01T07:00:00+00:00",
+          "temp_f": 51.4,
+          "feels_like_f": 51.4,
+          "humidity": 86,
+          "wind_speed_mph": 1.9,
+          "wind_dir": "ENE",
+          "weather": "Partly Cloudy"
+        }
+      ]
+    }
+  ]
+}

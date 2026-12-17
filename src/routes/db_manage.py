@@ -7,7 +7,8 @@ from src.db.psqldb import get_conn
 from src.api.weather import get_weather_conditions
 from src.types.scheme import QueryCreate, QuerySearch, QueryUpdate, ReadingUpdate, SaveSearch
 from src.cache import RecentSearches
-from src.db.queries import store_query, place_from, readings_from, reading_dicts
+from src.db.queries import store_query, place_from, readings_from, reading_dicts, fetch_saved_for_export
+from src.api.reports import get_exporter
 
 def get_http(req: Request) -> httpx.AsyncClient:
     return req.app.state.http
@@ -142,6 +143,23 @@ async def get_saved_queries(
     )
     return [dict(r) for r in rows]
 
+
+@db_router.get("/export")
+async def export_saved_queries(
+    format: str = Query(default="json"),
+    conn: asyncpg.Connection = Depends(get_conn)
+):
+    try:
+        exporter = get_exporter(format)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    queries = await fetch_saved_for_export(conn)
+    return Response(
+        content=exporter.render(queries),
+        media_type=exporter.media_type,
+        headers={"Content-Disposition": f'attachment; filename="weather_export.{exporter.extension}"'},
+    )
 
 @db_router.get("/saved/{query_id}")
 async def get_query_by_id(

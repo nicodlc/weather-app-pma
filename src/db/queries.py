@@ -77,3 +77,44 @@ async def store_query(
         )
 
     return {**dict(query), "place": place, "readings": reading_dicts(readings)}
+
+async def fetch_saved_for_export(conn: asyncpg.Connection) -> list[dict]:
+    queries = await conn.fetch(
+        """
+        SELECT q.id, q.search_text, q.start_date, q.end_date, q.interval_hours,
+               q.note, q.created_at,
+               l.name, l.state, l.country, l.lat, l.long, l.tz
+        FROM queries AS q
+        JOIN locations AS l ON q.location_id = l.id
+        ORDER BY q.created_at DESC
+        """
+    )
+    readings = await conn.fetch(
+        """
+        SELECT query_id, date_time, temp_f, feels_like_f, humidity,
+               wind_speed_mph, wind_dir, weather
+        FROM readings
+        ORDER BY query_id, date_time
+        """
+    )
+
+    by_query: dict = {}
+    for r in readings:
+        by_query.setdefault(r["query_id"], []).append({
+            k: r[k] for k in (
+                "date_time", "temp_f", "feels_like_f", "humidity",
+                "wind_speed_mph", "wind_dir", "weather",
+            )
+        })
+
+    return [
+        {
+            **{k: q[k] for k in (
+                "id", "search_text", "start_date", "end_date",
+                "interval_hours", "note", "created_at",
+            )},
+            "place": {k: q[k] for k in ("name", "state", "country", "lat", "long", "tz")},
+            "readings": by_query.get(q["id"], []),
+        }
+        for q in queries
+    ]
