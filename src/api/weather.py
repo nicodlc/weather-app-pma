@@ -82,6 +82,7 @@ async def get_weather_conditions(
 ) -> dict:
     # TODO: implement to get PAST weather conditions for some given range and a location!
     params = {
+        "psort": "dt",
         "from": _from.isoformat(),
         "to": _to.isoformat(),
         "filter": f"{interval_hours}hr",
