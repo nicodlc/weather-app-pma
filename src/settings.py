@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     xweather_url: str= Field(description="Weather API URL")
     xweather_id: SecretStr
     xweather_secret: SecretStr
+    google_maps_key: SecretStr
+    youtube_api_key: SecretStr
+    places_api_key: SecretStr
 
 @lru_cache
 def get_settings() -> Settings:

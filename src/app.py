@@ -10,6 +10,7 @@ from src.cache import RecentSearches
 
 # other imports
 from src.routes.weather_manage import weather_router
+from src.routes.media import media_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -36,3 +37,4 @@ def root():
 app.include_router(db_router)
 app.include_router(searches_router)
 app.include_router(weather_router)
+app.include_router(media_router)
