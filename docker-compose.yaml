@@ -10,6 +10,15 @@ services:
       dockerfile: src/dockerfile
     ports:
     - "8080:8080"
+
+  streamlit:
+    build: ./streamlit-app
+    environment:
+      API_URL: http://app:8080
+    depends_on:
+      - app
+    ports:
+    - "8501:8501"
   
   psql-db:
     image: "postgres:17"
