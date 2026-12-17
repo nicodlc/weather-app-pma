@@ -10,12 +10,11 @@ class WeatherDay(BaseModel):
     weather: str 
     wind: Dict[str, Any]
     
-class QueryCreate(BaseModel):
+class QuerySearch(BaseModel):
     location: str 
     start_date: date
     end_date: date
     interval_hours: int = Field(default=24, ge=1, le=24, description="Data per interval in hours")
-    note: str | None = Field(default=None, max_length=500)
 
     @field_validator("location")
     @classmethod
@@ -32,6 +31,12 @@ class QueryCreate(BaseModel):
         if (self.end_date - self.start_date).days > 31:
             raise ValueError("date range cannot exceed 31 days")
         return self
+
+class QueryCreate(QuerySearch):
+    note: str | None = Field(default=None, max_length=500)
+
+class SaveSearch(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
 
 class QueryUpdate(BaseModel):
     note: str | None = Field(default=None, max_length=500, description="Editable, does not issue a re-fetch on data")

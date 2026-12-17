@@ -5,7 +5,9 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from src.db.psqldb import get_conn
 from src.api.weather import get_weather_conditions
-from src.types.scheme import QueryCreate, QueryUpdate, ReadingUpdate
+from src.types.scheme import QueryCreate, QuerySearch, QueryUpdate, ReadingUpdate, SaveSearch
+from src.cache import RecentSearches
+from src.db.queries import store_query, place_from, readings_from, reading_dicts
 
 def get_http(req: Request) -> httpx.AsyncClient:
     return req.app.state.http
@@ -30,73 +32,80 @@ async def create_query(
     except httpx.HTTPError:
         raise HTTPException(status_code=502, detail="Weather provider unavailable")
 
-    query = None
-    place = data["place"]
-    loc = data["loc"]
-    readings = [
-        (
-            datetime.fromisoformat(p["dateTimeISO"]),
-            p.get("tempF"),
-            p.get("feelslikeF"),
-            p.get("humidity"),
-            p.get("windSpeedMPH"),
-            p.get("windDir"),
-            p.get("weather"),
-        )
-        for p in data["periods"]
-    ]
+    return await store_query(
+        conn, body.location, body.start_date, body.end_date,
+        body.interval_hours, body.note, data,
+    )
 
-    async with conn.transaction():
-        location_id = await conn.fetchval(
-            """
-            INSERT INTO locations (name, state, country, lat, long, tz)
-            VALUES ($1, $2, $3, $4, $5, $6)
-            ON CONFLICT (lat, long) DO UPDATE SET name = EXCLUDED.name
-            RETURNING id
-            """,
-            place["name"], place.get("state"), place["country"],
-            loc["lat"], loc["long"], data["profile"]["tz"],
-        )
-        query: asyncpg.Record | None = await conn.fetchrow(
-            """
-            INSERT INTO queries (location_id, search_text, start_date, end_date, interval_hours, note)
-            VALUES ($1, $2, $3, $4, $5, $6)
-            RETURNING *
-            """,
-            location_id, body.location, body.start_date, body.end_date,
-            body.interval_hours, body.note,
-        )
+searches_router = APIRouter(
+    prefix="/api/searches",
+    tags=["searches"]
+)
 
-        if query is None:
-            raise HTTPException(status_code=500, detail="Failed to create query")
-        
-        await conn.executemany(
-            """
-            INSERT INTO readings
-                (query_id, date_time, temp_f, feels_like_f, humidity, wind_speed_mph, wind_dir, weather)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-            """,
-            [(query["id"], *r) for r in readings],
-        )
+def get_recent(req: Request) -> RecentSearches:
+    return req.app.state.recent
+
+def _summary(item) -> dict:
+    return {
+        "id": item.id,
+        "location": item.location,
+        "start_date": item.start_date,
+        "end_date": item.end_date,
+        "interval_hours": item.interval_hours,
+        "fetched_at": item.fetched_at,
+        "saved_query_id": item.saved_query_id,
+        "place": place_from(item.data),
+    }
+
+@searches_router.post("")
+async def run_search(
+    body: QuerySearch,
+    client: httpx.AsyncClient = Depends(get_http),
+    recent: RecentSearches = Depends(get_recent)
+):
+    item = recent.find(body.location, body.start_date, body.end_date, body.interval_hours)
+    cached = item is not None
+
+    if item is None:
+        try:
+            data = await get_weather_conditions(
+                client, body.location, body.start_date, body.end_date, body.interval_hours
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        except httpx.HTTPError:
+            raise HTTPException(status_code=502, detail="Weather provider unavailable")
+        item = recent.add(body.location, body.start_date, body.end_date, body.interval_hours, data)
 
     return {
-        **dict(query),
-        "place": {
-            "name": place["name"],
-            "state": place.get("state"),
-            "country": place["country"],
-            "lat": loc["lat"],
-            "long": loc["long"],
-            "tz": data["profile"]["tz"],
-        },
-        "readings": [
-            {
-                "time": r[0], "temp_f": r[1], "feels_like_f": r[2], "humidity": r[3],
-                "wind_speed_mph": r[4], "wind_dir": r[5], "weather": r[6],
-            }
-            for r in readings
-        ],
+        **_summary(item),
+        "cached": cached,
+        "readings": reading_dicts(readings_from(item.data)),
     }
+
+@searches_router.get("")
+async def list_recent(recent: RecentSearches = Depends(get_recent)):
+    return [_summary(i) for i in recent.recent()]
+
+@searches_router.post("/{search_id}/save", status_code=201)
+async def save_search(
+    search_id: UUID,
+    body: SaveSearch,
+    conn: asyncpg.Connection = Depends(get_conn),
+    recent: RecentSearches = Depends(get_recent)
+):
+    item = recent.get(search_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Search not found or expired")
+    if item.saved_query_id is not None:
+        raise HTTPException(status_code=409, detail="Search already saved")
+
+    stored = await store_query(
+        conn, item.location, item.start_date, item.end_date,
+        item.interval_hours, body.note, item.data,
+    )
+    item.saved_query_id = stored["id"]
+    return stored
 
 @db_router.get("/saved")
 async def get_saved_queries(
