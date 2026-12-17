@@ -1,3 +1,3 @@
-# First push: Barebones
+# Architecture
 
-First commit of repo! :D
+![diagram](image.png)
