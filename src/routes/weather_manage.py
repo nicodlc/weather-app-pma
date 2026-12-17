@@ -108,7 +108,6 @@ async def get_past_conditions(
     interval_hours: int = Query(default=24, ge=1, le=24),
     client: httpx.AsyncClient = Depends(get_http),
 ):
-    # TODO: implement to get PAST weather conditions for some given range and a location!
     if _to < _from:
         raise HTTPException(status_code=422, detail="start date must be on or before end date")
     if (_to - _from).days > 31:

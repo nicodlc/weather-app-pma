@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS locations (
     country text NOT NULL,
     lat numeric(9,6) NOT NULL,
     long numeric(9,6) NOT NULL,
-    timezone text NOT NULL,
+    tz text NOT NULL,
     UNIQUE (lat, long)
 );
 
@@ -13,8 +13,8 @@ CREATE TABLE IF NOT EXISTS queries (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     location_id uuid NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
     search_text text NOT NULL,
-    _start_date date NOT NULL,
-    _end_date date NOT NULL,
+    start_date date NOT NULL,
+    end_date date NOT NULL,
     interval_hours smallint NOT NULL DEFAULT 24 CHECK (interval_hours BETWEEN 1 AND 24),
     note text,
     created_at timestamptz NOT NULL DEFAULT now(),

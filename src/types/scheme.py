@@ -32,3 +32,25 @@ class QueryCreate(BaseModel):
         if (self.end_date - self.start_date).days > 31:
             raise ValueError("date range cannot exceed 31 days")
         return self
+
+class QueryUpdate(BaseModel):
+    note: str | None = Field(default=None, max_length=500, description="Editable, does not issue a re-fetch on data")
+    location: str | None = Field(default=None, description="This one issues a re-fetch on data!!")
+
+    @field_validator("location")
+    @classmethod
+    def location_not_blank(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("location cannot be blank")
+        return v
+
+class ReadingUpdate(BaseModel):
+    temp_f: float | None = Field(default=None, ge=-130, le=140) # does not issue a re-fetch
+    feels_like_f: float | None = Field(default=None, ge=-180, le=180)
+    humidity: int | None = Field(default=None, ge=0, le=100) # does not issue a re-fetch 
+    wind_speed_mph: float | None = Field(default=None, ge=0, le=250)
+    wind_dir: str | None = Field(default=None, max_length=3)
+    weather: str | None = Field(default=None, max_length=100) # does not issue a re-fetch
